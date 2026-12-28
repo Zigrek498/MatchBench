@@ -1,6 +1,6 @@
 swift sft \
-    --model lmms-lab/LLaVA-OneVision-1.5-8B-Instruct \
-    --model_type llava_onevision1_5 \
+    --model lmms-lab-encoder/LLaVA-OneVision-2-8B-Instruct \
+    --model_type llava_onevision2 \
     --tuner_type lora \
     --dataset xxx \
     --torch_dtype float16 \
@@ -18,4 +18,4 @@ swift sft \
     --logging_steps 10 \
     --save_steps 20 \
     --output_dir xxx \
-    --optim adamw_torch \
+    --optim adamw_torch

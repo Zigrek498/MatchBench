@@ -1,5 +1,5 @@
 import torch
-from transformers import AutoProcessor, AutoModelForCausalLM
+from transformers import AutoProcessor, AutoModelForImageTextToText
 from PIL import Image
 
 from config import DATA_PATH, IMAGE_DIR, RESULT_DIR, ROLE_PROMPT, MODEL_DIR
@@ -7,12 +7,12 @@ import os
 import json
 from tqdm import tqdm
 
-model_path = os.path.join(MODEL_DIR, "lmms-lab/LLaVA-OneVision-1.5-8B-Instruct")
+model_path = os.path.join(MODEL_DIR, "lmms-lab-encoder/LLaVA-OneVision-2-8B-Instruct")
 RESULT_DIR = RESULT_DIR['base']
 os.makedirs(RESULT_DIR, exist_ok=True)
 result_file = "llava.jsonl"
 
-model = AutoModelForCausalLM.from_pretrained(model_path, trust_remote_code=True).eval().to("cuda")
+model = AutoModelForImageTextToText.from_pretrained(model_path, trust_remote_code=True, dtype=torch.bfloat16, device_map="cuda").eval()
 processor = AutoProcessor.from_pretrained(model_path, trust_remote_code=True)
 
 def chat(entry):
@@ -24,9 +24,9 @@ def chat(entry):
 
     messages = [
         {
-        "role": "user",
-        "content": [
-                {"type": "text", "text": ROLE_PROMPT+"Input: Image: "},
+            "role": "user",
+            "content": [
+                {"type": "text", "text": ROLE_PROMPT + "Input: Image: "},
                 {"type": "image"},
                 {"type": "text", "text": f"\nInstruction: {question}\nOutput:"}
             ],
@@ -50,6 +50,5 @@ with open(DATA_PATH, 'r', encoding="utf-8") as f, open(os.path.join(RESULT_DIR, 
         pred = chat(entry)
         if len(pred) == 0:
             pred = '--'
-        gold_patterns = []
         result_json = {**entry, "pred": pred}
         fout.write(json.dumps(result_json, ensure_ascii=False) + '\n')
