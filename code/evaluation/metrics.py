@@ -1,45 +1,34 @@
-import jsonlines
-import os
-import json
-import re
-import string
+"""Evaluate every requested run on the same test split, or fail explicitly."""
 
 import argparse
+import json
+import re
+from pathlib import Path
 
-parser = argparse.ArgumentParser()
-parser.add_argument("--mode", type=str, required=True)
-parser.add_argument("--save_judge", action="store_true", default=False)
-args = parser.parse_args()
 
-INFERENCE_MODE = args.mode
-INFERENCE_DIR = "xxx"
-ORDER_PATH = "xxx"
-DST_PATH = rf"xxx"
+ROOT = Path(__file__).resolve().parents[2]
 
-def read_jsonl(file_path):
-    data = []
-    with jsonlines.open(file_path) as reader:
-        for obj in reader:
-            data.append(obj)
-    # print(len(data), data[0].keys())
-    return data
 
-def to_jsonl(data, file_path):
-    with jsonlines.open(file_path, mode='w') as writer:
-        writer.write_all(data)
+def read_jsonl(path):
+    with path.open(encoding="utf-8-sig") as stream:
+        return [json.loads(line) for line in stream if line.strip()]
+
+
+def to_jsonl(data, path):
+    with path.open("w", encoding="utf-8") as stream:
+        for row in data:
+            stream.write(json.dumps(row, ensure_ascii=False) + "\n")
+
 
 def is_valid_simple(s, pattern_str):
-    # 找到所有匹配的模式
     simple_pattern = re.compile(pattern_str, re.IGNORECASE | re.DOTALL)
     matches = simple_pattern.findall(s)
-    if len(matches) == 1:
-        return matches[0]
-    else:
-        return None
+    return matches[0] if len(matches) == 1 else None
+
 
 def parse_pred(d):
     pred = d['pred'].split('\n\n')[-1].strip()
-    # print(pred)
+
     raw_patterns = ["{char}", "**{char}**", "({char})", "**({char})**", "option {char}", "**option {char}**"]
     patterns2label = {}
     pattern_list = []
@@ -69,33 +58,28 @@ def parse_pred(d):
             pred = match.group(1)
 
     if pred.lower() in patterns2label:
-        # print(f"Matched pattern: {pred.lower()} -> {patterns2label[pred.lower()]}")
         return patterns2label[pred.lower()]
     simple_pred = is_valid_simple(pred, bounded_pattern_str)
     if simple_pred and simple_pred.lower() in patterns2label:
         return patterns2label[simple_pred.lower()]
-    else:
-        with open('patterns.log', 'a+') as f:
-            f.write(pred+'\n')
-            f.write('==================='+'\n')
-        return None
+    return None
 
 
 def judge(data):
     for d in data:
         pred = parse_pred(d)
-        # print(f"Predicted answer: {pred}, Gold answer: {d['answer']}")
         gold = d['answer'].lower()
-        if pred: extracted_ans = pred[0]
-        else: extracted_ans = ''
+        extracted_ans = pred or ''
         d['extracted_ans'] = extracted_ans
         d['correct'] = 1 if extracted_ans == gold else 0
+
 
 def init_cnt(num_options):
     d = {}
     for i in range(num_options):
         d[chr(ord('a') + i)] = {'tp': 0, 'fp': 0, 'fn': 0}
     return d
+
 
 def cal_prf(inf):
     counter = init_cnt(4)
@@ -127,11 +111,13 @@ def cal_prf(inf):
         'f1': f1,
     }
 
+
 def init_cnt_acc(num_options):
     d = {}
     for i in range(num_options):
         d[chr(ord('a') + i)] = {'correct': 0, 'total': 0}
     return d
+
 
 def cal_acc(inf, metrics):
     num_correct = len([d for d in inf if d['correct']])
@@ -151,6 +137,7 @@ def cal_acc(inf, metrics):
             counter[entry_type][chr(ord('a') + i)]['acc'] = counter[entry_type][chr(ord('a') + i)]['correct'] / counter[entry_type][chr(ord('a') + i)]['total'] if counter[entry_type][chr(ord('a') + i)]['total'] else 0
     metrics['acc_per_type'] = counter
 
+
 def merge_metrics(dicts, ndigits=2):
     def recursive_avg(ds):
         result = {}
@@ -160,51 +147,114 @@ def merge_metrics(dicts, ndigits=2):
                 result[k] = recursive_avg(values)
             else:
                 avg = sum(values) / len(values)
-                result[k] = round(avg*100, ndigits) if k in ['acc', 'p', 'r', 'f1'] else int(avg)
+                result[k] = round(avg*100, ndigits) if k in ['acc', 'p', 'r', 'f1'] else round(avg, ndigits)
         return result
     return recursive_avg(dicts)
 
-def eval_multirun(model, num_run=3):
-    files = sorted(os.listdir(INFERENCE_DIR))
-    model_metrics = []
-    if num_run == 1:
-        try:
-            file = f"{model}.jsonl"
-            assert file in files
-        except:
-            file = f"{model}_run0.jsonl"
-        inf = read_jsonl(os.path.join(INFERENCE_DIR, file))
-        judge(inf)
-        if args.save_judge:
-            to_jsonl(inf, os.path.join(INFERENCE_DIR, f"{model}_judge.jsonl"))
-        metrics = cal_prf(inf)
-        cal_acc(inf, metrics)
-        model_metrics.append(metrics)
-        print(f"=========={model}==========")
-        return merge_metrics(model_metrics)
-    else:
-        for idx in range(num_run):
-            file = f"{model}_run{idx}.jsonl"
-            assert file in files
-            inf = read_jsonl(os.path.join(INFERENCE_DIR, file))
-            judge(inf)
-            if args.save_judge:
-                to_jsonl(inf, os.path.join(INFERENCE_DIR, f"{model}_judge.jsonl"))
-            metrics = cal_prf(inf)
-            cal_acc(inf, metrics)
-            model_metrics.append(metrics)
-        print(f"=========={model}==========")
-        return merge_metrics(model_metrics)
 
-if __name__ == '__main__':
-    results = {}
-    with open(ORDER_PATH, 'r') as f:
-        models = [item.strip() for item in f.readlines() if item]
-    for model in models:
-        try:
-            results[model] = eval_multirun(model)
-        except:
-            results[model] = eval_multirun(model, 1)
-    with open(DST_PATH, 'w') as f:
-        json.dump(results, f, indent=2)
-    print(results)
+def model_names(folder):
+    order = folder / "order.txt"
+    if order.is_file():
+        return [s.strip() for s in order.read_text(encoding="utf-8-sig").splitlines() if s.strip()]
+    return sorted({
+        re.sub(r"_run\d+$", "", path.stem)
+        for path in folder.glob("*.jsonl") if not path.stem.endswith("_judge")
+    })
+
+
+def run_paths(folder, model, runs):
+    paths = [folder / f"{model}_run{i}.jsonl" for i in range(runs)]
+    # Unnumbered predictions are only valid for an explicit single-run evaluation.
+    single = folder / f"{model}.jsonl"
+    if runs == 1 and single.is_file():
+        if paths[0].is_file():
+            raise ValueError(f"Ambiguous files: {single} and {paths[0]}")
+        return [single]
+    for path in paths:
+        if not path.is_file():
+            raise FileNotFoundError(f"{model}: expected {runs} runs, missing {path}")
+    return paths
+
+
+def validate_run(rows, path, reference, run_id, model):
+    if len(rows) != len(reference) or {r["id"] for r in rows} != reference.keys():
+        raise ValueError(f"{path}: missing, extra or duplicate test IDs")
+    protocol = rows[0].get("protocol")
+    for row in rows:
+        query = reference[row["id"]]
+        if any(row[key] != query[key] for key in ("image", "question", "answer")):
+            raise ValueError(f"{path}: test entry {row['id']} does not match the split")
+        if row.get("synthetic_projection"):
+            raise ValueError(f"{path}: projected data cannot be scored as a model run")
+        if row.get("protocol") != protocol or row.get("run_id", run_id) != run_id:
+            raise ValueError(f"{path}: inconsistent protocol or run ID")
+        if protocol is not None:
+            expected_name = f"{protocol['provider']}_{protocol['shots']}shot"
+            if (model != expected_name or row.get("run_id") != run_id
+                    or len(row["demo_ids"]) != protocol["shots"]):
+                raise ValueError(f"{path}: run metadata does not match {model} run {run_id}")
+    return protocol
+
+
+def eval_multirun(folder, model, runs, reference, save_judge=False):
+    metrics_by_run = []
+    details = []
+    for run_id, path in enumerate(run_paths(folder, model, runs)):
+        rows = read_jsonl(path)
+        protocol = validate_run(rows, path, reference, run_id, model)
+        demos = {row["id"]: row.get("demo_ids") for row in rows}
+        if run_id == 0:
+            first_protocol, first_demos = protocol, demos
+        elif protocol != first_protocol or demos != first_demos:
+            raise ValueError(f"{path}: settings or demonstrations changed between repetitions")
+        judge(rows)
+        metrics = cal_prf(rows)
+        cal_acc(rows, metrics)
+        metrics_by_run.append(metrics)
+        details.append({
+            "file": path.name, "n": len(rows),
+            **{key: round(metrics[key] * 100, 2) for key in ("p", "r", "f1", "acc")},
+        })
+        if save_judge:
+            to_jsonl(rows, path.with_name(f"{path.stem}_judge.jsonl"))
+
+    # Average unrounded metrics over independent calls, not over pooled predictions.
+    result = merge_metrics(metrics_by_run)
+    result.update(num_runs=len(details), per_run=details, protocol=first_protocol)
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mode", default="closed", help="Subdirectory under --results-root")
+    parser.add_argument("--results-root", type=Path, default=ROOT / "results")
+    parser.add_argument("--test-file", type=Path, default=ROOT / "data/test.jsonl")
+    parser.add_argument("--models", nargs="+", help="Groups such as gpt_0shot gemini_0shot")
+    parser.add_argument("--runs", type=int, default=3,
+                        help="Require run0 through runN-1 (default 3). Use 1 for a single file.")
+    parser.add_argument("--save-judge", "--save_judge", action="store_true")
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    if args.runs < 1:
+        parser.error("--runs must be positive")
+
+    folder = args.results_root / args.mode
+    models = args.models or model_names(folder)
+    if not models or len(models) != len(set(models)):
+        parser.error(f"Expected distinct model groups in {folder}")
+    test = read_jsonl(args.test_file)
+    reference = {row["id"]: row for row in test}
+    if not test or len(reference) != len(test):
+        parser.error("Test split is empty or contains duplicate IDs")
+    results = {
+        model: eval_multirun(folder, model, args.runs, reference, args.save_judge)
+        for model in models
+    }
+    output = args.output or args.results_root / "eval" / f"{args.mode}.json"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+    print(f"Saved {len(models)} groups ({args.runs} runs each) to {output}")
+
+
+if __name__ == "__main__":
+    main()

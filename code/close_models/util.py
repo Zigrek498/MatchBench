@@ -1,167 +1,159 @@
-import os
-import random
-random.seed(42)
-from google.genai import types
-import base64
-import jsonlines
+"""Shared MatchBench protocol for the two closed-model entry points."""
+
+import argparse
 import json
-from openai import OpenAI
+import random
 from collections import defaultdict
+from pathlib import Path
 
-TEST_DATA_PATH = "xxx"
-TRAIN_DATA_PATH = "xxx"
-IMAGE_DIR = r"xxx"
-RESULT_DIR = r"xxx"
-ICL_PATH = r"xxx"
 
+ROOT = Path(__file__).resolve().parents[2]
 ROLE_PROMPT = (
-    "You are an expert in figural reasoning. Given a textual instruction "
+    "You are an expert in visual rule matching. Given a textual instruction "
     "and an image displaying one problem figure with four visual answer options (A, B, C, D), "
     "identify the correct option. Respond with only one letter (A/B/C/D) without explanation.\n"
 )
 
-def read_jsonl(file_path):
-    data = []
-    with jsonlines.open(file_path) as reader:
-        for obj in reader:
-            data.append(obj)
-    return data
 
-train_data = read_jsonl(TRAIN_DATA_PATH)
-train_by_cat = defaultdict(list)
-for d in train_data:
-    cat = d['image'].rsplit('-', 1)[0]
-    train_by_cat[cat].append(d)
-train_by_cat = dict(train_by_cat)
+def read_jsonl(path):
+    with path.open(encoding="utf-8-sig") as stream:
+        rows = [json.loads(line) for line in stream if line.strip()]
+    if not rows or len({row["id"] for row in rows}) != len(rows):
+        raise ValueError(f"{path}: empty split or duplicate IDs")
+    return rows
 
-def encode_image_to_base64(path):
-  with open(path, "rb") as image_file:
-    return base64.b64encode(image_file.read()).decode('utf-8')
 
-def init_json(file_path):
-    with open(file_path, 'w') as f:
-        json.dump({}, f, indent=2)
+def subcategory(row):
+    # Keep the fine-grained subtype, e.g. Gap-Completion-Shape.
+    return row["image"].rsplit("-", 1)[0]
 
-def construct_few_shot(entry, num_shot, model, mode="random"):
-    global train_data
-    cat = entry['image'].rsplit('-', 1)[0]
-    icl_file = os.path.join(ICL_PATH, f'{model}_{num_shot}shot.json')
-    if not os.path.exists(icl_file):
-        init_json(icl_file)
-    with open(icl_file, 'r') as f:
-        icl_dict = json.load(f)
 
-    img_path = os.path.join(IMAGE_DIR, entry['image'])
-    base64_image = encode_image_to_base64(img_path)
-    test_content = [
-        {"type": "input_text", "text": "Input: Image: "},
-        {"type": "input_image", "image_url": f"data:image/jpeg;base64,{base64_image}"},
-        {"type": "input_text", "text": f"\nInstruction: {entry['question']}\nOutput:"}
-    ]
-    
-    fewshot_prompt = f"Given the following {num_shot} examples to learn the figural reasoning task:\n" if num_shot else ""
-    content = [
-        {"type": "input_text", "text": ROLE_PROMPT + fewshot_prompt},
-    ]
+def select_examples(train, test, shots, seed):
+    """Sample without replacement from the same training subtype.
 
-    if mode == "random":
-        if entry['image'] in icl_dict:
-            sampled_data = icl_dict[entry['image']]
-        else:
-            sampled_data = random.sample(train_by_cat[cat], num_shot)
-            icl_dict[entry['image']] = sampled_data
-    else:
-        sampled_data = []
-    
-    with open(icl_file, 'w') as f:
-        json.dump(icl_dict, f, indent=2)
+    Use a fresh, local RNG for each shot setting. With fixed input order,
+    both providers and all repetitions see exactly the same demonstrations.
+    """
+    pools = defaultdict(list)
+    for row in train:
+        pools[subcategory(row)].append(row)
+    rng = random.Random(seed)
+    examples = {}
+    for query in test:
+        key = subcategory(query)
+        if len(pools[key]) < shots:
+            raise ValueError(f"{key}: need {shots} training examples, found {len(pools[key])}")
+        examples[query["id"]] = rng.sample(pools[key], shots)
+    return examples
 
-    if len(sampled_data) != num_shot:
-        raise ValueError("len(sampled_data) != num_shot")
-    else:
-        fewshot_content = []
-        for idx, example in enumerate(sampled_data):
-            ex_img_path = os.path.join(IMAGE_DIR, example['image'])
-            ex_base64_image = encode_image_to_base64(ex_img_path)
-            fewshot_content.extend([
-                {"type": "input_text", "text": f"Example{idx+1}:\nInput: Image: "},
-                {"type": "input_image", "image_url": f"data:image/jpeg;base64,{ex_base64_image}"},
-                {"type": "input_text", "text": f"\nInstruction: {example['question']}\nOutput: {example['answer']}\n"}
-            ])
-    content.extend(fewshot_content)
-    content.extend(test_content)
-    return content
 
-def encode_image_bytes(img_path):
-    with open(img_path, "rb") as f:
-        return f.read()
+def prompt_header(shots):
+    if not shots:
+        return ROLE_PROMPT
+    return ROLE_PROMPT + f"Given the following {shots} examples to learn the visual rule matching task:\n"
 
-def construct_few_shot_gemini(entry, num_shot, mode="random"):
-    global train_data
-    
-    model = "gemini"
-    icl_file = os.path.join(ICL_PATH, f"{model}_{num_shot}shot.json")
 
-    if not os.path.exists(icl_file):
-        init_json(icl_file)
-
-    with open(icl_file, "r") as f:
-        icl_dict = json.load(f)
-
-    img_path = os.path.join(IMAGE_DIR, entry["image"])
-    test_image = encode_image_bytes(img_path)
-
-    test_parts = [
-        types.Part.from_text(text="Input: Image: "),
-        types.Part.from_bytes(data=test_image, mime_type="image/jpeg"),
-        types.Part.from_text(
-            text=f"\nInstruction: {entry['question']}\nOutput:"
-        ),
-    ]
-
-    fewshot_prompt = (
-        f"Given the following {num_shot} examples to learn the figural reasoning task:\n"
-        if num_shot
-        else ""
-    )
-
-    content_parts = [
-        types.Part.from_text(text=ROLE_PROMPT + fewshot_prompt),
-    ]
-
-    if mode == "random":
-        if entry["image"] in icl_dict:
-            sampled_data = icl_dict[entry["image"]]
-        else:
-            cat = entry['image'].rsplit('-', 1)[0]
-            sampled_data = random.sample(train_by_cat[cat], num_shot)
-            icl_dict[entry["image"]] = sampled_data
-    else:
-        sampled_data = []
-
-    with open(icl_file, "w") as f:
-        json.dump(icl_dict, f, indent=2)
-
-    if len(sampled_data) != num_shot:
-        raise ValueError("len(sampled_data) != num_shot")
-
-    for idx, example in enumerate(sampled_data):
-        ex_img_path = os.path.join(IMAGE_DIR, example["image"])
-        ex_image = encode_image_bytes(ex_img_path)
-
-        content_parts.extend([
-            types.Part.from_text(text=f"Example{idx+1}:\nInput: Image: "),
-            types.Part.from_bytes(data=ex_image, mime_type="image/jpeg"),
-            types.Part.from_text(
-                text=f"\nInstruction: {example['question']}\nOutput: {example['answer']}\n"
-            ),
+def prompt_parts(query, examples, image_dir):
+    """Interleave text and JPEG paths. Only demonstrations include answers."""
+    parts = [prompt_header(len(examples))]
+    for index, example in enumerate(examples, 1):
+        parts.extend([
+            f"Example{index}:\nInput: Image: ",
+            image_dir / example["image"],
+            f"\nInstruction: {example['question']}\nOutput: {example['answer']}\n",
         ])
+    parts.extend([
+        "Input: Image: ",
+        image_dir / query["image"],
+        f"\nInstruction: {query['question']}\nOutput:",
+    ])
+    return parts
 
-    content_parts.extend(test_parts)
 
-    return [
-        types.Content(
-            role="user",
-            parts=content_parts
-        )
-    ]
+def parse_args(provider, default_model):
+    parser = argparse.ArgumentParser(
+        description=(
+            f"Run {provider} on MatchBench. For each query, sample without replacement "
+            "from the same training subcategory. Reuse the demonstrations across all "
+            "repetitions. Each repetition calls the API separately."
+        ),
+        epilog=(
+            f"Offline preview: python code/close_models/{provider}.py --shots 0 1 2 3 "
+            "--image-dir PATH_TO_JPEGS --dry-run. After inference, run "
+            "python code/evaluation/metrics.py --mode closed --runs 3."
+        ),
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    parser.add_argument("--model", default=default_model, help="API model ID")
+    parser.add_argument("--shots", type=int, choices=range(4), nargs="+", default=[0],
+                        help="Shot settings to run, e.g. --shots 0 1 2 3")
+    parser.add_argument("--runs", type=int, default=3, help="Independent API passes per setting")
+    parser.add_argument("--seed", type=int, default=42, help="Demonstration sampling seed")
+    parser.add_argument("--train-file", type=Path, default=ROOT / "data/train.jsonl")
+    parser.add_argument("--test-file", type=Path, default=ROOT / "data/test.jsonl")
+    parser.add_argument("--image-dir", type=Path, default=ROOT / "data/img",
+                        help="Folder containing the full set of MatchBench JPEGs")
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "results/closed")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="Preview settings and check image availability without API calls or writes")
+    args = parser.parse_args()
+    if args.runs < 1 or len(set(args.shots)) != len(args.shots):
+        parser.error("--runs must be positive and --shots must contain distinct values")
+    return args
+
+
+def run_experiment(provider, default_model, options, make_predictor):
+    args = parse_args(provider, default_model)
+    test = read_jsonl(args.test_file)
+    train = read_jsonl(args.train_file) if any(args.shots) else []
+    for field in ("id", "image"):
+        if {row[field] for row in test}.intersection(row[field] for row in train):
+            raise ValueError(f"Train and test splits overlap on {field}")
+
+    plans = {}
+    images = {row["image"] for row in test}
+    for shots in args.shots:
+        examples = select_examples(train, test, shots, args.seed)
+        images.update(ex["image"] for group in examples.values() for ex in group)
+        protocol = {
+            "provider": provider, "model": args.model, "options": options,
+            "shots": shots, "seed": args.seed, "sampling": "same_train_subcategory",
+            "prompt": prompt_header(shots),
+        }
+        plans[shots] = (examples, protocol)
+        print(json.dumps({
+            **protocol, "runs": args.runs, "queries": len(test),
+            "first_demo_ids": [ex["id"] for ex in examples[test[0]["id"]]],
+        }))
+
+    missing = sorted(name for name in images if not (args.image_dir / name).is_file())
+    print(f"Required images: {len(images)}, missing: {len(missing)}")
+    if args.dry_run:
+        return
+    if missing:
+        raise FileNotFoundError(f"Missing {missing[0]} and {len(missing)-1} others. Check --image-dir.")
+
+    jobs = {
+        args.output_dir / f"{provider}_{shots}shot_run{run_id}.jsonl": (shots, run_id)
+        for shots in args.shots for run_id in range(args.runs)
+    }
+    for path in jobs:
+        if path.exists():
+            raise FileExistsError(f"{path} already exists. Use a fresh --output-dir.")
+    predict = make_predictor(args.model)
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    for path, (shots, run_id) in jobs.items():
+        examples, protocol = plans[shots]
+        with path.open("x", encoding="utf-8") as stream:
+            for query in test:
+                demos = examples[query["id"]]
+                pred, version, response_id = predict(prompt_parts(query, demos, args.image_dir))
+                row = {
+                    **query, "pred": (pred or "").strip() or "--",
+                    "protocol": protocol, "run_id": run_id,
+                    "demo_ids": [ex["id"] for ex in demos],
+                    "returned_model": version, "response_id": response_id,
+                }
+                stream.write(json.dumps(row, ensure_ascii=False) + "\n")
+                stream.flush()
+        print(f"Saved {len(test)} predictions to {path}")

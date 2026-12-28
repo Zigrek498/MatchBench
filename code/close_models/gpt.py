@@ -1,43 +1,36 @@
-from openai import OpenAI
-import os
+"""Run GPT on MatchBench. Pass --dry-run to inspect the protocol offline."""
+
 import base64
-from util import TEST_DATA_PATH, RESULT_DIR, construct_few_shot
-import os
-import json
-from tqdm import tqdm
 
-num_shot = 0
-os.makedirs(RESULT_DIR, exist_ok=True)
-result_file = f"gpt_{num_shot}shot.jsonl"
+from util import run_experiment
 
-client = OpenAI(
-    base_url="xxx",
-    api_key="xxx",
-)
 
-def chat(entry, num_shot=0):
-    messages = [{"role": "user", "content": construct_few_shot(entry, num_shot, 'gpt')}]
-    response = client.responses.create(
-        model="gpt-6-astra",
-        input=messages,
-        reasoning={
-            "effort": "none"
-        },
-        text={
-            "verbosity": "low"
-        },
-        temperature=0,
-    )
+MODEL = "gpt-6.2-astra"
+OPTIONS = {"reasoning": {"effort": "low"}, "text": {"verbosity": "low"}}
 
-    return response.output_text.strip()
 
-with open(TEST_DATA_PATH, 'r', encoding="utf-8") as f, open(os.path.join(RESULT_DIR, result_file), 'a+', encoding="utf-8") as fout:
-    lines = f.readlines()
-    num_lines = len(lines)
-    for line in tqdm(lines, total=num_lines, desc="Processing entries"):
-        entry = json.loads(line)
-        pred = chat(entry, num_shot)
-        if len(pred) == 0:
-            pred = '--'
-        result_json = {**entry, "pred": pred}
-        fout.write(json.dumps(result_json, ensure_ascii=False) + '\n')
+def make_predictor(model):
+    from openai import OpenAI
+
+    client = OpenAI()  # OPENAI_API_KEY, optional OPENAI_BASE_URL
+
+    def predict(parts):
+        content = []
+        for part in parts:
+            if isinstance(part, str):
+                content.append({"type": "input_text", "text": part})
+            else:
+                encoded = base64.b64encode(part.read_bytes()).decode("ascii")
+                content.append({"type": "input_image", "image_url": f"data:image/jpeg;base64,{encoded}"})
+        response = client.responses.create(
+            model=model, input=[{"role": "user", "content": content}], **OPTIONS
+        )
+        if response.status != "completed":
+            raise RuntimeError(f"Response {response.id} ended with status {response.status}")
+        return response.output_text, response.model, response.id
+
+    return predict
+
+
+if __name__ == "__main__":
+    run_experiment("gpt", MODEL, OPTIONS, make_predictor)
