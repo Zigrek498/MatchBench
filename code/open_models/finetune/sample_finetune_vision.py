@@ -33,7 +33,7 @@ from transformers import (
 )
 
 ROLE_PROMPT = (
-    "You are an expert in figural reasoning. Given a textual instruction "
+    "You are an expert in visual rule matching. Given a textual instruction "
     "and an image displaying one problem figure with four visual answer options (A, B, C, D), "
     "identify the correct option. Respond with only one letter (A/B/C/D) without explanation.\n"
 )
@@ -41,10 +41,10 @@ _IGNORE_INDEX = -100
 _TRAIN_SIZE = 8000
 _EVAL_SIZE = 500
 _MAX_TRAINING_LENGTH = 8192
-BASE_DIR = "/work/hdd/bfmi/lm/lundi-matin/2606-mm"
-TRAIN_DATA_PATH = os.path.join(BASE_DIR, "split_v1", "train.jsonl")
-VAL_DATA_PATH = os.path.join(BASE_DIR, "split_v1", "dev.jsonl")
-IMAGE_DIR = os.path.join(BASE_DIR, "img_v1")
+BASE_DIR = Path(__file__).resolve().parents[3]
+TRAIN_DATA_PATH = BASE_DIR / "data" / "train.jsonl"
+VAL_DATA_PATH = BASE_DIR / "data" / "dev.jsonl"
+IMAGE_DIR = os.environ.get("MATCHBENCH_IMAGE_DIR", str(BASE_DIR / "data" / "img"))
 
 def read_jsonl(file_path):
     data = []
@@ -72,7 +72,7 @@ class PmcVqaTrainDataset(Dataset):
         image = Image.open(os.path.join(self.image_folder, annotation['image'])).convert("RGB")
         question = annotation['question']
         placeholder = "<|image_1|>"
-        prompt = ROLE_PROMPT + f"Input: Image: {placeholder}\nInstruction: {question}\nOutput:"
+        prompt = self.role_prompt + f"Input: Image: {placeholder}\nInstruction: {question}\nOutput:"
         user_message = {
             'role': 'user',
             'content': prompt,
@@ -104,9 +104,6 @@ class PmcVqaTrainDataset(Dataset):
             'image_sizes': inputs.image_sizes,
         }
 
-    def __del__(self):
-        __import__('shutil').rmtree(self.image_folder)
-
 
 class PmcVqaEvalDataset(Dataset):
     def __init__(
@@ -128,7 +125,7 @@ class PmcVqaEvalDataset(Dataset):
         image = Image.open(os.path.join(self.image_folder, annotation['image'])).convert("RGB")
         question = annotation['question']
         placeholder = "<|image_1|>"
-        prompt = ROLE_PROMPT + f"Input: Image: {placeholder}\nInstruction: {question}\nOutput:"
+        prompt = self.role_prompt + f"Input: Image: {placeholder}\nInstruction: {question}\nOutput:"
         user_message = {
             'role': 'user',
             'content': prompt,
@@ -148,9 +145,6 @@ class PmcVqaEvalDataset(Dataset):
             'image_sizes': inputs.image_sizes,
             'answer': answer,
         }
-
-    def __del__(self):
-        __import__('shutil').rmtree(self.image_folder)
 
 
 def pad_sequence(sequences, padding_side='right', padding_value=0):

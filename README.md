@@ -1,136 +1,106 @@
-<br />
-<p align="center">
-  <h1 align="center"> 🧩MatchBench: Benchmarking Visual Matching Reasoning in Multimodal Large
-Language Models</h1>
-  <h3 align="center">MatchBench: A new benchmark dataset for visual matching reasoning of MLLMs.</h3>
-  
-  <p align="center">  
-    ·
-    <a href="https://github.com/Zigrek498/MatchBench/blob/main/data/all.jsonl">github</a>
-    ·
-    <a href="https://github.com/Zigrek498/MatchBench/blob/main/LICENSE">license</a>
-    
-  </p>
-</p>
+# MatchBench: Benchmarking Visual Matching Reasoning in Multimodal Large Language Models
 
+[Annotations](data/all.jsonl) · [Dataset](#dataset) · [Offline checks](#offline-checks) · [Closed models](#closed-models) · [Open models](#open-models) · [Evaluation](#evaluation) · [License](#license)
 
-## Contents
+MatchBench contains **5,731 manually annotated visual matching questions** across five categories and 14 subtypes. Each image shows a problem figure and four possible answers. The model reads the instruction, compares the figures and returns a single letter from A to D.
 
-- [Contents](#contents)
-- [1 Overview](#1-overview)
-  - [Examples](#examples)
-  - [Detail Information](#detail-information)
-  - [Dataset classification](#dataset-classification)
-- [2 Access MatchBench](#2-access-matchbench)
-  - [Download dataset](#download-dataset)
-  - [Data Format](#data-format)
-- [3 Experiment and Evaluation](#3-experiment-and-evaluation)
-  - [Experiment](#experiment)
-    - [Inference](#inference)
-    - [Finetune](#finetune)
-  - [Evaluation](#evaluation)
-  - [Requirements](#requirements)
-- [4 License](#4-license)
+The questions draw on educational platforms, social media and generative AI sources. Annotation included constructing distractors from common errors, filtering out questions solvable from text alone and reviewing the remaining examples in multiple rounds.
 
+![Examples from MatchBench and other visual matching benchmarks. Q denotes the question and A the answer.](illustrations/comparison.png)
 
+## Dataset
 
+The table counts the records in [train.jsonl](data/train.jsonl), [dev.jsonl](data/dev.jsonl) and [test.jsonl](data/test.jsonl) in this repository. The three splits have disjoint IDs and together cover [all.jsonl](data/all.jsonl). Each percentage is the category's share of all 5,731 questions.
 
-## 1 Overview
-**MatchBench** is a **manually annotated** dataset designed for **multimodal visual matching reasoning** in a multiple‑choice question & answer format.
-The dataset includes 5,731 samples collected from educational platforms, social media and generative‑AI sources, covering 14 fine‑grained matching types under five major categories, without relying on bounding boxes. To address the limitations of existing datasets, we define rigorous annotation pipelines for MatchBench, including constructing error‑driven distractor options and filtering samples solvable merely from textual cues alone, and conduct multi‑round human review and verification to guarantee dataset quality.
+| Category | Train | Dev | Test | Total | Share |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Composition | 462 | 65 | 135 | 662 | 11.55% |
+| Geometric transformation | 579 | 82 | 167 | 828 | 14.45% |
+| Visual completion | 820 | 116 | 237 | 1,173 | 20.47% |
+| Attribute consistency | 1,822 | 258 | 525 | 2,605 | 45.45% |
+| 2D–3D correspondence | 323 | 46 | 94 | 463 | 8.08% |
+| **MatchBench** | **4,006** | **567** | **1,158** | **5,731** | **100%** |
 
-### Examples
-The following figures compare sample data from our MatchBench with existing visual‑matching reasoning benchmarks. “Q” and “A” denote the question and answer, respectively.
-![MatchBench Examples](illustrations/comparison.png)
+![Number of questions in each of the 14 matching subtypes](illustrations/classification.png)
 
-### Detail Information
+Each JSONL line contains one question. The `image` field names the JPEG, which contains all four choices. The `answer` field holds the reference letter for scoring. The scripts do not require an `options` field.
 
-As detailed in the following table, MatchBench contains 5,731 samples, split into training, development, and test sets with a 7:1:2 ratio. We also ensured proper distribution across its five major matching categories and 14 fine‑grained sub‑categories, following the real‑world prevalence of matching tasks seen in educational materials.
-  
-All the split data sets are in the directory ***(data/)***.
-  
-
-*Note: To make directory paths easier to find, they are formatted in **bold and italics**. This is because direct links to directories may not work in some environments. Thank you!*
-The following table lists the detailed information statistics of the split dataset.
-![MatchBench Split](illustrations/split.png)
-
-### Dataset classification
-
-We manually classified the raw data into hierarchical categories. The dataset is organized under five top‑level matching categories: Compositional Matching, Geometric Transformation Matching, Visual Completion Matching, Attribute Consistency Matching, and 2D‑3D Correspondence Matching, which are further divided into 14 fine‑grained sub‑types. Sample volume varies across sub‑categories, ranging from 52 to 844 instances. This uneven distribution mirrors the frequency of different reasoning tasks within real‑world educational resources. The following chart shows the detailed classification of our dataset.
-![MatchBench Classification](illustrations/classification.png)
-
-## 2 Access MatchBench
-### Download dataset
-
-Our dataset has been officially released on the Github. It is available at [MatchBench](https://anonymous.4open.science/r/MatchBench-4EB7). The original images are saved in the **_(data/img)_** directory, and the annotated data are saved in the **_(data/*.jsonl)_** files.
-
-
-### Data Format
-Each `JSONL` file is of the following format:
 ```json
 {"id": 1, "image": "Transformation-Reflection-00001.jpg", "question": "Choose the option that shows the original image mirrored.", "answer": "A"}
-{"id": 1000, "image": "Gap-Completion-Compound-00172.jpg", "question": "Select the matching other half based on the color, shape, and texture of the original image to form a complete figure.", "answer": "B"}
-{"id": 2000, "image": "Consistency-Compound-00016.jpg", "question": "Select the figure that matches all the attributes of the picture in the question for matching.", "answer": "B"}
-{"..."}
 ```
-Each line is an individual data point.The meaning of each field is as follows:
 
-- `id`: The unique id.
+**Image availability.** The repository includes the full annotations and **14 example JPEGs** in `data/img/`, one per subtype. To run inference on a full split, supply the corresponding JPEGs in a single directory with the filenames given in the annotations. Few-shot inference also needs the sampled training images.
 
-- `image`: The filename of the image, which is consistent with the actual file.
+## Offline checks
 
-- `question` : The manually annotated question.
-
--  `answer` : The correct answer to the question.
-
-  <br>
-
-## 3 Experiment and Evaluation
-
-We provide the inference and fine-tuning code used in our experiments, along with a set of evaluation scripts, organized in the following directory structure.
+Run the commands below from the repository root. The tests and previews use the Python standard library and make no API calls.
 
 ```bash
-Code/
-├── close_models/      # Inference code for closed-source models
-├── evaluation/        # Evaluation code for all inference results
-├── open_models/       # Inference and fine-tune code for open-source models
-└── requirements/      # Environment requirements for inference and finetuning
+python -B -m unittest discover -s code/tests -v
+python -B code/close_models/gpt.py --shots 0 1 2 3 --dry-run
+python -B code/close_models/gemini.py --shots 0 1 2 3 --dry-run
 ```
 
-### Experiment
-#### Inference
-- For all 12 open-sourse MLLMs, you can directly execute Python files in the directory **_(code/open_models/inference)_** to perform inference on models before and after fine-tuning: 
-```
-python deepseek.py
-python intern_8b.py
-...
-```
-Due to the large amount of open source model code, you need to download it yourself through channels or call it directly from platforms such as [huggingface](https://huggingface.co).
+The previews show the prompt, requested model, example IDs for the first query and missing image count. With only the bundled examples, some images will be missing. To check a full image directory, add `--image-dir /path/to/images` to either preview. A live run stops before the first request if any required image is missing.
 
-- For gemini-3.8-flash and gpt-6-astra, you can directly execute our Python file in the directory **_(code/close_models)_** to perform inferencing of the zero-shot, few-shot and text-only, provided that you prepare a key:
-```
-python gemini.py
-python gpt.py
-```
-Gemini needs to apply on the [official website](https://aistudio.google.com/app/apikey), and GPT needs to be purchased on the [official website](https://openai.com/).
+## Closed models
 
+These settings describe the current scripts. For a particular experiment, use the saved protocol and response metadata to identify the model and settings for that run.
 
-#### Finetune
-- For all the open-sourse MLLMs, you can directly execute bash files in the directory **_(code/finetune)_** to perform fine-tuning: 
-```
-bash deepseek.sh
-bash intern_8b.sh
-...
-```
+| Script | Default model ID | Request settings | API key variable |
+| --- | --- | --- | --- |
+| [gpt.py](code/close_models/gpt.py) | `gpt-6.2-astra` | `reasoning.effort=low`, `text.verbosity=low` | `OPENAI_API_KEY` |
+| [gemini.py](code/close_models/gemini.py) | `gemini-3.8-flash` | `thinking_level=LOW` | `GEMINI_API_KEY` |
 
-### Evaluation
-You can process the results of model inference through the code we provide to calculate overall accuracy, overall P, R, F1 indicators, accuracy based on categories, and accuracy based on choices. We integrate the calculation process into the Python files in the directory **_(code/evaluation)_**:
-```
-python metrics.py
+Both scripts use the [visual rule matching prompt and sampling code](code/close_models/util.py). Each test query includes its image and instruction. Only demonstrations include the answer.
+
+- **Shots.** The default is zero-shot. Use `--shots 0 1 2 3` to run all four settings.
+- **Sampling.** For each query, the script draws examples without replacement from the same training subtype. It derives the subtype by removing the final numeric suffix and extension from the image filename. For example, `Gap-Completion-Shape-00001.jpg` belongs to `Gap-Completion-Shape`.
+- **Repetitions.** Each shot setting starts with seed `42` by default. With the same input order and seed, both providers use the same demonstrations for a given query and shot count. Each of the three passes makes separate API requests while keeping those demonstrations fixed.
+
+For live inference, install the [provider SDKs](code/requirements/requirements_closed.txt), set the relevant API key in your environment and replace `/path/to/images` with your JPEG directory. Use `--model` to select another available model ID. **Live requests may incur charges.** Each command below makes 13,896 requests for a complete run over 1,158 questions, four shot settings and three passes, before retries.
+
+```bash
+python -m pip install -r code/requirements/requirements_closed.txt
+python code/close_models/gpt.py --image-dir /path/to/images --shots 0 1 2 3 --runs 3 --seed 42
+python code/close_models/gemini.py --image-dir /path/to/images --shots 0 1 2 3 --runs 3 --seed 42
 ```
 
-### Requirements
-The environment configuration required for debugging code is placed in directory **_(code/requirements)_**
+The scripts write one file per setting and pass, such as `results/closed/gpt_3shot_run0.jsonl`. Each row includes the prediction, protocol, run ID, demonstration IDs and the model version and response ID returned by the provider when available. Use a fresh `--output-dir` for another experiment. Existing prediction files are never overwritten by these two scripts.
 
-## 4 License
-This project is licensed under the [Apache-2.0 License](LICENSE).
+## Open models
+
+The [inference scripts](code/open_models/inference/) read `data/test.jsonl` and use [config.py](code/open_models/inference/config.py) for paths and the visual rule matching prompt. Install the dependencies for your chosen model and place its weights under `models/<organization>/<model>`. Set `MATCHBENCH_MODEL_DIR` to change the directory that contains the organization folders and `MATCHBENCH_IMAGE_DIR` to point to the JPEGs.
+
+For example, [llava.py](code/open_models/inference/llava.py) loads `lmms-lab-encoder/LLaVA-OneVision-2-8B-Instruct`. It writes a single prediction file to `results/base/llava.jsonl`. Save any previous file before running the script again.
+
+```bash
+python code/open_models/inference/llava.py
+```
+
+### Fine-tuning
+
+The [fine-tuning scripts](code/open_models/finetune/) are templates. For Swift, install the matching environment using [Swift 3 dependencies](code/requirements/requirements_swift3.txt) or [Swift 4 dependencies](code/requirements/requirements_swift4.txt) as a starting point. Install the corresponding `swift` CLI and replace the `xxx` values for `--dataset` and `--output_dir` with a Swift-compatible training dataset and a checkpoint directory. Then run the chosen script from the repository root.
+
+```bash
+bash code/open_models/finetune/llava.sh
+```
+
+[Phi fine-tuning](code/open_models/finetune/phi.sh) uses Accelerate and the train and dev annotations directly. Set its output directory and `MATCHBENCH_IMAGE_DIR` before running it.
+
+## Evaluation
+
+[metrics.py](code/evaluation/metrics.py) reads prediction groups from `results/<mode>/` and writes `results/eval/<mode>.json` by default. Use the same test split and run count as inference. For example, the following commands evaluate the three-pass closed-model files and the single LLaVA file, respectively.
+
+```bash
+python code/evaluation/metrics.py --mode closed --runs 3
+python code/evaluation/metrics.py --mode base --models llava --runs 1
+```
+
+For three passes, every selected group must have `_run0.jsonl`, `_run1.jsonl` and `_run2.jsonl` files. The evaluator checks the test records and requires the protocol and demonstration IDs to agree across repetitions. Missing or inconsistent runs stop evaluation. Use `--runs 1` explicitly for a single unnumbered file.
+
+The report includes per-run scores, overall accuracy, macro precision, recall and F1 over A–D, and accuracy by category and reference option. The evaluator averages unrounded scores across runs, then reports percentages to two decimal places. Use `--save-judge` to write the parsed answers and correctness flags alongside the predictions.
+
+## License
+
+This project is licensed under the [Apache License 2.0](LICENSE).

@@ -1,5 +1,5 @@
 swift sft \
-    --model OpenGVLab/InternVL3_5-14B-HF \
+    --model OpenGVLab/InternVL3_5-38B-HF \
     --model_type internvl \
     --tuner_type lora \
     --dataset xxx \
@@ -18,4 +18,4 @@ swift sft \
     --logging_steps 10 \
     --save_steps 20 \
     --output_dir xxx \
-    --optim adamw_torch \
+    --optim adamw_torch

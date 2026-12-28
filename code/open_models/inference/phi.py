@@ -34,7 +34,7 @@ def chat(entry):
     image_name = entry['image']
     image_filepath = os.path.join(IMAGE_DIR, image_name)
     image = Image.open(image_filepath).convert("RGB")
-    prompt = ROLE_PROMPT + f"{user_prompt}{ROLE_PROMPT}Input: Image: {placeholder}\nInstruction: {question}\nOutput:{prompt_suffix}{assistant_prompt}"
+    prompt = f"{user_prompt}{ROLE_PROMPT}Input: Image: {placeholder}\nInstruction: {question}\nOutput:{prompt_suffix}{assistant_prompt}"
     inputs = processor(text=prompt, images=image, return_tensors='pt').to('cuda:0')
 
     generation_args = { 
