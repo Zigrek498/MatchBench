@@ -2024,7 +2024,7 @@
 {"id": 5353, "image": "Gap-Completion-Texture-00178.jpg", "question": "Select the number of blocks needed to complete the shape.", "answer": "C"}
 {"id": 4355, "image": "Spatial-Reconstruction-Folding-00305.jpg", "question": "After folding the figure above into a cube, please select the correct option located on the face opposite to the number below.", "answer": "C"}
 {"id": 5517, "image": "Gap-Completion-Texture-00342.jpg", "question": "Refer to the complete image and the numbered grid above to determine the correct positions of the lower image fragments within the original image and select the correct number combination.", "answer": "A"}
-{"id": 2039, "image": "Consistency-Compound-00055.jpg", "question": "Match the same umbrella according to the color and pattern features of the umbrella.", "answer": "C"}
+{"id": 2038, "image": "Consistency-Compound-00054.jpg", "question": "Match the same umbrella according to the color and pattern features of the umbrella.", "answer": "A"}
 {"id": 2337, "image": "Consistency-Compound-00353.jpg", "question": "Match the corresponding circle combination according to the color of the hot - air balloon.", "answer": "A"}
 {"id": 2467, "image": "Consistency-Number-00124.jpg", "question": "Please count the total number of cubes in the figure and select the correct option.", "answer": "A"}
 {"id": 4256, "image": "Spatial-Reconstruction-Folding-00206.jpg", "question": "Please select the correct 3D shape formed by folding the original figure.", "answer": "C"}

@@ -836,7 +836,7 @@
 {"id": 4601, "image": "Composition-Structure-00088.jpg", "question": "Please select the correct component from the options below that can completely fill the gap in the 3D figure above.", "answer": "D"}
 {"id": 1070, "image": "Gap-Completion-Shape-00027.jpg", "question": "Select the matching other half based on the color, shape, and texture of the original image to form a complete figure.", "answer": "B"}
 {"id": 1256, "image": "Gap-Completion-Shape-00213.jpg", "question": "Select the matching other half based on the color, shape, and texture of the original image to form a complete figure.", "answer": "A"}
-{"id": 2038, "image": "Consistency-Compound-00054.jpg", "question": "Match the same umbrella according to the color and pattern features of the umbrella.", "answer": "A"}
+{"id": 2039, "image": "Consistency-Compound-00055.jpg", "question": "Match the same umbrella according to the color and pattern features of the umbrella.", "answer": "C"}
 {"id": 4506, "image": "Spatial-Reconstruction-Unfolding-00045.jpg", "question": "Based on the text instructions in the image, please select the correct 2D net for the 3D figure shown.", "answer": "D"}
 {"id": 5500, "image": "Gap-Completion-Texture-00325.jpg", "question": "Refer to the complete image and the numbered grid above to determine the correct positions of the lower image fragments within the original image and select the correct number combination.", "answer": "D"}
 {"id": 1521, "image": "Consistency-Orientation-00076.jpg", "question": "Observe the orientation of the original image and select the graphic that points in the same direction.", "answer": "A"}
