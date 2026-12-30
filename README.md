@@ -33,10 +33,9 @@ Each JSONL line contains one question. The `image` field names the JPEG, which c
 
 ## Offline checks
 
-Run the commands below from the repository root. The tests and previews use the Python standard library and make no API calls.
+Run the commands below from the repository root. The previews use the Python standard library and make no API calls.
 
 ```bash
-python -B -m unittest discover -s code/tests -v
 python -B code/close_models/gpt.py --shots 0 1 2 3 --dry-run
 python -B code/close_models/gemini.py --shots 0 1 2 3 --dry-run
 ```
@@ -58,10 +57,10 @@ Both scripts use the [visual rule matching prompt and sampling code](code/close_
 - **Sampling.** For each query, the script draws examples without replacement from the same training subtype. It derives the subtype by removing the final numeric suffix and extension from the image filename. For example, `Gap-Completion-Shape-00001.jpg` belongs to `Gap-Completion-Shape`.
 - **Repetitions.** Each shot setting starts with seed `42` by default. With the same input order and seed, both providers use the same demonstrations for a given query and shot count. Each of the three passes makes separate API requests while keeping those demonstrations fixed.
 
-For live inference, install the [provider SDKs](code/requirements/requirements_closed.txt) and set the relevant API key in your environment. Use `--model` to select another available model ID. **Live requests may incur charges.** Each command below makes 13,896 requests for a complete run over 1,158 questions, four shot settings and three passes, before retries.
+For live inference, install the provider SDKs and set the relevant API key in your environment. Use `--model` to select another available model ID. **Live requests may incur charges.** Each command below makes 13,896 requests for a complete run over 1,158 questions, four shot settings and three passes, before retries.
 
 ```bash
-python -m pip install -r code/requirements/requirements_closed.txt
+python -m pip install "openai>=2.0" "google-genai>=1.52.0"
 python code/close_models/gpt.py --shots 0 1 2 3 --runs 3 --seed 42
 python code/close_models/gemini.py --shots 0 1 2 3 --runs 3 --seed 42
 ```
